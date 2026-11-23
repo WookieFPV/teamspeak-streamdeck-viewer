@@ -15,6 +15,7 @@ import {
 } from "~/utils/helper";
 import { saveIncident } from "~/utils/incident";
 import { logger } from "~/utils/logger";
+import { startNetworkWatchdog } from "~/utils/networkWatchdog";
 import { waitForRefresh } from "~/utils/refreshTrigger";
 import { beat, setStage, startWatchdog } from "~/utils/watchdog";
 
@@ -33,6 +34,7 @@ const runTsViewer = async () => {
 
   await paintStatusScreen(streamDeck, "network", "black", `2/${bootSteps}`);
   await waitForNetwork();
+  startNetworkWatchdog(config.networkRebootAfterMs, config.networkCheckMs);
 
   // short label to fit the key - mirrors the [TS]/[WS] log prefixes used by each backend
   const backendLabel = envVars.BACKEND_TYPE === "customApi" ? "api" : "ts3";

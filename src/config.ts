@@ -13,6 +13,11 @@ export const config = {
   watchdogStallMs: 60 * 1000,
   watchdogCheckMs: 5 * 1000,
 
+  // wifi that dropped and never came back needed a power cycle: reboot the pi
+  // when the network stays unreachable this long (see utils/networkWatchdog.ts)
+  networkRebootAfterMs: 15 * 60 * 1000,
+  networkCheckMs: 60 * 1000,
+
   // a red dot on the clock's ":" shows watchdog incidents (see utils/incident.ts)
   // younger than this - it fades out on its own once nobody needed to look
   incidentIndicatorDays: 7,

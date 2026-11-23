@@ -5,7 +5,7 @@ export const wait = (ms: number): Promise<void> => {
 };
 
 /** lightweight connectivity probe: one HEAD request, true on any answer */
-const isOnline = async (): Promise<boolean> => {
+export const isOnline = async (): Promise<boolean> => {
   try {
     await fetch("https://1.1.1.1", {
       method: "HEAD",
