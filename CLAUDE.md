@@ -148,6 +148,8 @@ and repaints immediately instead of waiting out the full delay; the main loop is
   invariant: whatever starts the process must do so from the repo root.
 - **dotenv reads `<cwd>/.env`**, so the working directory the process is started from matters — the
   systemd unit's `WorkingDirectory=` and asset resolution above both depend on this.
+- The client list is only logged when it changes (and after a reconnect), so a quiet log is normal. A
+  hang is reported by the watchdog.
 - The main loop catches everything and keeps going, so failures show up as repeated log lines
   rather than a crash. Read the log, don't assume a silent process is healthy.
 - The websocket uses an `access_token` query parameter (native `WebSocket` can't send handshake

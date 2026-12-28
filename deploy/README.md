@@ -10,6 +10,7 @@ as user `pi`, and runs the executable from `bun run build-aot`. Adjust
 
 ```sh
 sudo cp deploy/streamdeck-ts-viewer.service /etc/systemd/system/
+sudo cp deploy/streamdeck-ts-viewer.logrotate /etc/logrotate.d/streamdeck-ts-viewer
 sudo systemctl daemon-reload
 sudo systemctl enable --now streamdeck-ts-viewer
 ```
@@ -26,8 +27,8 @@ tail -f ~/streamdeck.log                      # the app's own log (appended, not
 journalctl -u streamdeck-ts-viewer            # stdout mirror + start/stop/crash noise
 ```
 
-Logs: stdout is appended to `~/streamdeck.log` (rotation of that file is
-journald's/stdout's problem - `logrotate` it if the pi's disk cares) and the
+Logs: stdout is appended to `~/streamdeck.log` (rotated at
+10MB by `streamdeck-ts-viewer.logrotate`) and the
 app additionally writes a self-rotating file via winston
 (`src/utils/logger.ts`, `streamdeck.log` + 5x 1MB in the working directory,
 override with `LOG_FILE`). Either way history now survives restarts - the old

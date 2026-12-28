@@ -1,6 +1,7 @@
 import type { TeamSpeak } from "ts3-nodejs-library";
 import { config } from "~/config";
 import type { EnvVars } from "~/envVars";
+import { createChangeLogger } from "~/utils/changeLogger";
 import { TimeoutError } from "~/utils/helper";
 import { logger } from "~/utils/logger";
 import { requestRefresh } from "~/utils/refreshTrigger";
@@ -20,14 +21,20 @@ export class TsBackendTsApi implements TsBackend {
     logger.info("BACKEND_TYPE: TS3");
   }
 
+  private readonly clientListLog = createChangeLogger((message) =>
+    logger.info(message),
+  );
+
   async getClients({
     forceRefresh,
   }: {
     forceRefresh?: boolean;
   } = {}): Promise<TeamSpeakClient[]> {
     const ts = await this.tsStore.fetch(
-      () =>
-        connectTs(this.vars, {
+      () => {
+        // log the list again after a reconnect, as a sign of recovery
+        this.clientListLog.reset();
+        return connectTs(this.vars, {
           onConnectionLost: () => this.tsStore.invalidate(),
           // Only invalidate + wake: the main loop is the sole painter and
           // repaints immediately on wake. Painting directly from here used
@@ -36,7 +43,8 @@ export class TsBackendTsApi implements TsBackend {
             this.clientStore.invalidate();
             requestRefresh();
           },
-        }),
+        });
+      },
       { staleMs: Number.POSITIVE_INFINITY, timeoutMs: config.fetchTimeoutMs },
     );
     // Always fetch fresh: the main loop's polling delay is the throttle. A
@@ -45,10 +53,11 @@ export class TsBackendTsApi implements TsBackend {
     return this.clientStore
       .fetch(
         async () => {
-          logger.info("TS3 API clientList:");
           const rawClients = await ts.clientList();
           const clients = filterAndMapTs3Clients(rawClients);
-          logger.info(JSON.stringify(clients.map((c) => c.clientNickname)));
+          this.clientListLog.log(
+            `[TS] clients: ${JSON.stringify(clients.map((c) => c.clientNickname))}`,
+          );
           return clients;
         },
         { forceRefresh, staleMs: 0, timeoutMs: config.fetchTimeoutMs },
