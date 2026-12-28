@@ -4,8 +4,9 @@ import { envVars } from "~/envVars";
 import { countRecentIncidents } from "~/utils/incident";
 import { logger } from "~/utils/logger";
 import type { Colors } from "./colors";
+import { type FittedName, fitName } from "./fitName";
 import { resolveFont } from "./fonts";
-import { rasterize } from "./rasterize";
+import { measureText, rasterize } from "./rasterize";
 import { buildClockSvg, buildKeySvg, type FontSettings } from "./renderer";
 
 // once at startup, throws with a clear error when no font is installed
@@ -13,7 +14,6 @@ const font = resolveFont(envVars.STREAMDECK_FONT);
 
 const fontSettings = (): FontSettings => ({
   family: font.family,
-  userSizePx: envVars.STREAMDECK_USER_FONTSIZE,
   afkSizePx: envVars.STREAMDECK_AFK_FONTSIZE,
 });
 
@@ -36,6 +36,14 @@ const keyPixelSize = (streamDeck: StreamDeck, index: number): number => {
   }
   return control.pixelSize.width;
 };
+
+const fitToKey = (name: string, pixelSize: number): FittedName =>
+  fitName(name, {
+    measure: (text, sizePx) => measureText(text, sizePx, font),
+    maxWidth: pixelSize * 0.96,
+    sizePx: envVars.STREAMDECK_USER_FONTSIZE,
+    minSizePx: pixelSize * 0.14,
+  });
 
 const paintSvg = async (
   streamDeck: StreamDeck,
@@ -86,7 +94,7 @@ export const paintKey = async (
     index,
     opts.color,
     buildKeySvg({
-      name: opts.label,
+      name: fitToKey(opts.label, keyPixelSize(streamDeck, index)),
       subText: opts.subText ?? "",
       pixelSize: keyPixelSize(streamDeck, index),
       fonts: fontSettings(),
@@ -104,7 +112,7 @@ export const paintClientKey = async (
     index,
     opts.color,
     buildKeySvg({
-      name: opts.name,
+      name: fitToKey(opts.name, keyPixelSize(streamDeck, index)),
       subText: opts.afkText,
       pixelSize: keyPixelSize(streamDeck, index),
       fonts: fontSettings(),

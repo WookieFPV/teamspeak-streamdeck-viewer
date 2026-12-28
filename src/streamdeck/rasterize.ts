@@ -1,6 +1,7 @@
 import { Resvg } from "@resvg/resvg-js";
 import type { Colors } from "./colors";
 import type { ResolvedFont } from "./fonts";
+import { buildMeasureSvg } from "./renderer";
 
 export const BACKGROUNDS: Record<Colors, string> = {
   black: "rgb(0,0,0)",
@@ -9,6 +10,22 @@ export const BACKGROUNDS: Record<Colors, string> = {
   red: "rgb(193,0,29)",
   orange: "rgb(255,127,39)",
 };
+
+const resvgFont = (font: ResolvedFont) => ({
+  loadSystemFonts: false,
+  fontFiles: font.files,
+  defaultFontFamily: font.family,
+});
+
+/** width in px of a bold line of text */
+export const measureText = (
+  text: string,
+  sizePx: number,
+  font: ResolvedFont,
+): number =>
+  new Resvg(buildMeasureSvg(text, font.family, sizePx), {
+    font: resvgFont(font),
+  }).getBBox()?.width ?? 0;
 
 /** Renders a key svg onto a solid background, as raw rgba pixels. */
 export const rasterize = (
@@ -19,10 +36,6 @@ export const rasterize = (
   Buffer.from(
     new Resvg(svg, {
       background: BACKGROUNDS[background],
-      font: {
-        loadSystemFonts: false,
-        fontFiles: font.files,
-        defaultFontFamily: font.family,
-      },
+      font: resvgFont(font),
     }).render().pixels,
   );

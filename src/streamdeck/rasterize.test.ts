@@ -1,16 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { type Colors, colors } from "./colors";
 import { resolveFont } from "./fonts";
-import { BACKGROUNDS, rasterize } from "./rasterize";
+import { BACKGROUNDS, measureText, rasterize } from "./rasterize";
 import { buildClockSvg, buildKeySvg } from "./renderer";
 
 const font = resolveFont("sans-serif");
 const keySvg = (name: string) =>
   buildKeySvg({
-    name,
+    name: { lines: [name], sizePx: 16 },
     subText: "",
     pixelSize: 80,
-    fonts: { family: font.family, userSizePx: 16, afkSizePx: 14 },
+    fonts: { family: font.family, afkSizePx: 14 },
   });
 
 /** pixels that differ from the top-left (background) pixel */
@@ -49,6 +49,13 @@ describe("rasterize", () => {
     });
     expect(drawnPixels(rasterize(clock, "black", font))).toBeGreaterThan(400);
   });
+});
+
+test("measures text width", () => {
+  const one = measureText("W", 16, font);
+  expect(one).toBeGreaterThan(8);
+  expect(measureText("WWWW", 16, font)).toBeGreaterThan(one * 3.5);
+  expect(measureText("", 16, font)).toBe(0);
 });
 
 test("unknown font names fall back to an installed font", () => {

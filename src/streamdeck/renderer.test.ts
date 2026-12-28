@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { buildClockSvg, buildKeySvg, escapeXml } from "./renderer";
 
-const fonts = { family: "DejaVuSans", userSizePx: 16, afkSizePx: 14 };
+const fonts = { family: "DejaVuSans", afkSizePx: 14 };
 
 describe("escapeXml", () => {
   test("escapes markup-significant characters", () => {
@@ -13,7 +13,7 @@ describe("escapeXml", () => {
 describe("buildKeySvg", () => {
   test("embeds name, sub text and font sizes", () => {
     const svg = buildKeySvg({
-      name: "Alice",
+      name: { lines: ["Alice"], sizePx: 16 },
       subText: "7m",
       pixelSize: 80,
       fonts,
@@ -27,7 +27,7 @@ describe("buildKeySvg", () => {
 
   test("never interpolates raw nicknames", () => {
     const svg = buildKeySvg({
-      name: "<script>alert(1)</script>",
+      name: { lines: ["<script>alert(1)</script>"], sizePx: 16 },
       subText: "",
       pixelSize: 80,
       fonts,
