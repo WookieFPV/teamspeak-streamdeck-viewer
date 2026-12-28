@@ -7,7 +7,7 @@ Additionally, when connected, it provides a real-time display of all clients con
 
 ## Getting Started
 
-Requires [bun](https://bun.sh) >= 1.4 (the version is pinned via the `packageManager` field).
+Requires [bun](https://bun.sh) >= 1.5 (the version is pinned via the `packageManager` field).
 
 1. Install the dependencies: `bun install`.
 2. Create a `.env` file by copying the provided example: `cp .env.example .env`.
@@ -20,6 +20,7 @@ Requires [bun](https://bun.sh) >= 1.4 (the version is pinned via the `packageMan
 |---------------------|--------------------------------------------------------|
 | `bun run start`     | build in watch mode + restart on change (development)  |
 | `bun run build`     | bundle to `dist/index.js` (target: node/cjs, via bun)  |
+| `bun run build-aot` | compile to the executable `dist/streamdeck-ts-viewer`, must run on the target platform (see `deploy/`) |
 | `bun run start-prod`| run the built bundle: `bun dist/index.js`              |
 | `bun test`        | unit tests for the pure modules (layout, svg, events, store) |
 | `bun run check`     | biome lint + format, with autofix                      |
@@ -33,6 +34,7 @@ Requires [bun](https://bun.sh) >= 1.4 (the version is pinned via the `packageMan
 
 * **Filter client based on your Channel**
 * **Idle time of clients**
+* **Long names are wrapped or shrunk to fit their key**
 * **Show Time if no User is online**
 
 ## Raspberry Pi (Linux)

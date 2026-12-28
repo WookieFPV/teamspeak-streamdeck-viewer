@@ -11,7 +11,7 @@ import { logger } from "~/utils/logger";
 // actually fails fast on missing config.
 const dotenvPath =
   process.env.DOTENV_PATH ?? path.resolve(process.cwd(), ".env");
-const dotenvResult = dotenv.config({ path: dotenvPath });
+const dotenvResult = dotenv.config({ path: dotenvPath, quiet: true });
 if (dotenvResult.error) {
   logger.warn(
     `no .env loaded from "${dotenvPath}" (${dotenvResult.error.message}) - using process env as-is`,

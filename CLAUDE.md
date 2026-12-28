@@ -122,9 +122,12 @@ and repaints immediately instead of waiting out the full delay; the main loop is
   - `tsDrawClients.ts` / `tsHelper.ts` / `addLastActiveTime.ts` — turn a client list into what goes
     on the keys (ordering, idle time, polling delay).
 - `src/streamdeck/` — `getStreamdeck.ts` opens the device, `layout.ts` plans which client goes on
-  which key (pure, tested), `renderer.ts` builds the SVG text layer (pure, tested), `rasterize.ts`
+  which key (pure, tested), `fitName.ts` wraps/shrinks long names
+  (pure, tested), `renderer.ts` builds the SVG text layer (pure, tested), `rasterize.ts`
   draws it onto a solid background with resvg (tested), `deck.ts` pushes the pixels to a key, `colors.ts`
   maps client state (talking, muted, afk, main user) to a background color.
+- Errors in the main loop back off from 2s to 60s (`utils/errorBackoff.ts`), waiting in slices so the
+  clock and watchdog keep ticking. A repeating error is logged once, then as a count.
 - `src/utils/watchdog.ts` + `withTimeout` (`utils/helper.ts`) — anti-freeze. Every fetch/paint await
   in the main loop is bounded (`config.fetchTimeoutMs` / `paintTimeoutMs`, also `Store`'s `timeoutMs`),
   and a watchdog exits the process when no loop cycle finished for `config.watchdogStallMs` so systemd
