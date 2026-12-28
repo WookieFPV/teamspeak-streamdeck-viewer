@@ -5,7 +5,7 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "bun build ./src/index.ts --outdir dist --target node --format cjs --external sharp --external node-hid --external cpu-features",
-    "build-aot": "bun compile ./src/index.ts --external cpu-features --outfile dist/streamdeck-ts-viewer",
+    "build-aot": "bun compile ./src/index.ts --external cpu-features --external '@img/sharp-linuxmusl-*' --external '@img/sharp-libvips-linuxmusl-*' --outfile dist/streamdeck-ts-viewer",
     "start-prod": "bun dist/index.js",
     "build-watch": "bun run build --watch",
     "start-watch": "bun --watch dist/index.js",

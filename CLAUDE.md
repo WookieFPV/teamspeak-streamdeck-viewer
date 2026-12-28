@@ -72,7 +72,8 @@ faster warm restarts, roughly equal cold start.
 
 - **It must be built on the pi**: `bun compile` can't cross-compile. That takes ~70s and ~240MB, so
   stop the service first. It type checks and fails on type errors.
-- **Native addons are embedded and unpacked into `TMPDIR` at runtime** (~75MB). `/tmp` is a RAM disk
+- **Native addons are embedded and unpacked into `TMPDIR` at runtime** (~40MB;
+  `build-aot` leaves out sharp's unused musl variant). Old builds' files are not cleaned up by bun. `/tmp` is a RAM disk
   there, hence `TMPDIR` in the systemd unit. For the same reason `bun upgrade` needs a `TMPDIR` on disk.
 - `sharp` / `node-hid` must **not** be `--external` here, unlike in `build`: the executable then fails
   with "Cannot find package".
