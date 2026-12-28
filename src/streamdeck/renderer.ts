@@ -1,5 +1,5 @@
 /**
- * Pure SVG builders for the key images. No sharp, no HID, no env access —
+ * Pure SVG builders for the key images. No rasterizer, no HID, no env access —
  * everything varies through parameters so this is unit-testable
  * (see `renderer.test.ts`). The I/O side lives in `deck.ts`.
  */

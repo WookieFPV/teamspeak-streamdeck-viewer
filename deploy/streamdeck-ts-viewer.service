@@ -11,7 +11,7 @@ User=pi
 Group=pi
 WorkingDirectory=/home/pi/streamdeck-ts-viewer
 
-# The executable unpacks its native addons (libvips, node-hid: ~40MB) into TMPDIR. /tmp is a RAM
+# The executable unpacks its native addons (resvg, node-hid: ~6MB) into TMPDIR. /tmp is a RAM
 # disk on the pi, so point it at a persistent directory on the SD card (systemd creates it).
 CacheDirectory=streamdeck-ts-viewer
 Environment=TMPDIR=/var/cache/streamdeck-ts-viewer

@@ -1,6 +1,5 @@
 import { config } from "~/config";
 import { envVars } from "~/envVars";
-import { verifyAssetsOrThrow } from "~/streamdeck/assets";
 import { getStreamdeck } from "~/streamdeck/getStreamdeck";
 import { isShuttingDown, markShuttingDown } from "~/streamdeck/shutdown";
 import { paintStatusScreen } from "~/streamdeck/status";
@@ -22,9 +21,6 @@ import { beat, setStage, startWatchdog } from "~/utils/watchdog";
 const runTsViewer = async () => {
   logger.info("run runTsViewer");
   logger.info(`cwd: ${process.cwd()}`);
-  // assets + .env are cwd-relative (see streamdeck/assets.ts) - fail here
-  // with a clear error instead of obscure per-key sharp failures later
-  verifyAssetsOrThrow();
   // the deck itself is the very first thing brought up, so startup progress
   // can be shown on it as early as possible - just one status tile plus the
   // clock, since there is no client data to show yet
@@ -51,7 +47,7 @@ const runTsViewer = async () => {
   });
 
   while (true) {
-    // a hung paint (HID/sharp) is what the watchdog exists for - it must not
+    // a hung paint (HID/resvg) is what the watchdog exists for - it must not
     // be masked by the error handling below
     let paintHung = false;
     try {
@@ -107,7 +103,7 @@ const runTsViewer = async () => {
 };
 
 runTsViewer().catch((error: unknown) => {
-  // boot failures (bad env, missing assets) are fail-fast by design - log the
+  // boot failures (bad env, missing fonts) are fail-fast by design - log the
   // reason and exit non-zero so systemd restarts us; the file transport keeps
   // the history across restarts
   logger.error(`fatal boot error: ${String(error)}`);

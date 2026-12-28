@@ -42,11 +42,11 @@ Requires [bun](https://bun.sh) >= 1.4 (the version is pinned via the `packageMan
    2. add rule file: `sudo nano /etc/udev/rules.d/99-streamdeck.rules`
    3. add `SUBSYSTEM=="usb", ATTRS{idVendor}=="0fd9", ATTRS{idProduct}=="0090", MODE="0664", GROUP="plugdev"` (you might adapt the idProduct based of the output from `lsusb`)
    4. reload rules `sudo udevadm trigger`
-2. default font might not be available (`fontconfig` is needed for sharp to render text onto keys;
+2. default font might not be available (`fontconfig` is needed to find the font for the keys;
    install it plus a font like `fonts-dejavu-core` if missing)
 3. bun ships prebuilt aarch64 (64-bit) binaries directly — no unofficial builds needed, unlike the
    old 32-bit armv7l setup this project used to run on
-4. build on a faster machine and copy `dist/` + `assets/` + `.env` over if `bun run build` is too
+4. build on a faster machine and copy `dist/` + `.env` over if `bun run build` is too
    slow on the Pi
 
 The `ssh2` / `cpu-features` install script is intentionally not trusted (see `trustedDependencies`

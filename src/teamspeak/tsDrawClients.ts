@@ -76,7 +76,7 @@ export const TsDrawClients = async (
     );
   }
 
-  // fills run concurrently - HID writes dominate, not sharp
+  // fills run concurrently - HID writes dominate, not rendering
   await Promise.all(paints);
 
   if (layout.clockIndices) {

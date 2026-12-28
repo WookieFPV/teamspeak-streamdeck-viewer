@@ -28,7 +28,7 @@ running **bun** (no node/nvm on the device anymore — see below). That drives e
   (including enough Node-API/N-API compat for the native addons below) directly.
 - **Native postinstall scripts are blocked by default** — bun's security model. Packages that need
   their install script to run (to build or unpack a native binding) must be listed in
-  `trustedDependencies` in `package.json`: currently `sharp`, `node-hid`,
+  `trustedDependencies` in `package.json`: currently `node-hid`,
   `@biomejs/biome`. Run `bun pm untrusted` to see what's currently blocked, `bun pm trust <name>` to
   allow one, or add it under `trustedDependencies` directly (preferred — keeps it in git).
 - Build target is `bun build ./src/index.ts --outdir dist --target node --format cjs` (see the
@@ -36,11 +36,10 @@ running **bun** (no node/nvm on the device anymore — see below). That drives e
   node` (not `bun`) plus `--format cjs` keeps CJS semantics the same as the old tsup output, so
   nothing about the runtime module system changed. Note that unlike tsup/esbuild, bun's bundler does
   **not** rewrite `__dirname` to the output file's directory — it bakes in the original source file's
-  path instead (see "Things that will bite you" below for why that broke asset loading and how it was
-  fixed). All HTTP/websocket code uses the platform `fetch`/`WebSocket` globals, so there are
+  path instead (see "Things that will bite you" below). All HTTP/websocket code uses the platform `fetch`/`WebSocket` globals, so there are
   no ESM-only runtime dependencies left to worry about.
 - Native modules that can't be bundled (their `require()` resolves a real `.node` binary via a
-  relative path that bundling would break) are passed as `--external` in the `build` script: `sharp`,
+  relative path that bundling would break) are passed as `--external` in the `build` script: `@resvg/resvg-js`,
   `node-hid`, and `cpu-features` (ssh2's optional native speedup, deliberately
   never built — see next point — but the bundler still needs telling not to try to resolve its
   `.node` file at build time, since `ssh2` requires it in a `try/catch` that only helps at runtime).
@@ -52,9 +51,9 @@ running **bun** (no node/nvm on the device anymore — see below). That drives e
   path (wrapped in `try/catch` in `ssh2`'s own source) — this was originally about avoiding a
   toolchain on the old OS; worth reconsidering now that `build-essential` is installed on the device
   anyway for other native deps.
-- Native deps that must keep building on aarch64: `sharp`, `node-hid`. Both
-  were smoke-tested loading their native binding directly under bun (x86_64 dev sandbox) before
-  this migration; the actual aarch64 prebuilds still need verifying on the pi itself the first time.
+- Native deps that must keep building on aarch64: `@resvg/resvg-js`, `node-hid`. Both
+  ship prebuilt aarch64 bindings that are verified on the pi. resvg replaced `sharp` (2026-12-28): keys
+  are just text on a solid color, and it saved ~17MB RSS and ~1.3s of cold start.
   `@julusian/jpeg-turbo` (an optional peer of the elgato deck lib) is deliberately *not* a direct
   dependency anymore: the bundler inlines its JS with a build-machine `__dirname`, so its native
   binding never loads from the bundle and the deck lib falls back to pure-JS `jpeg-js` encoding.
@@ -72,10 +71,9 @@ faster warm restarts, roughly equal cold start.
 
 - **It must be built on the pi**: `bun compile` can't cross-compile. That takes ~70s and ~240MB, so
   stop the service first. It type checks and fails on type errors.
-- **Native addons are embedded and unpacked into `TMPDIR` at runtime** (~40MB;
-  `build-aot` leaves out sharp's unused musl variant). Old builds' files are not cleaned up by bun. `/tmp` is a RAM disk
-  there, hence `TMPDIR` in the systemd unit. For the same reason `bun upgrade` needs a `TMPDIR` on disk.
-- `sharp` / `node-hid` must **not** be `--external` here, unlike in `build`: the executable then fails
+- **Native addons are embedded and unpacked into `TMPDIR` at runtime** (~6MB).
+  Old builds' files are not cleaned up by bun. `/tmp` is a RAM disk there, hence `TMPDIR` in the systemd unit. For the same reason `bun upgrade` needs a `TMPDIR` on disk.
+- `@resvg/resvg-js` / `node-hid` must **not** be `--external` here, unlike in `build`: the executable then fails
   with "Cannot find package".
 - `--trim` (native addons disable it) and `--aot-order` (no cold start gain) were tried: not worth it.
 - `bun test --aot` runs the unit tests as compiled code.
@@ -124,31 +122,26 @@ and repaints immediately instead of waiting out the full delay; the main loop is
   - `tsDrawClients.ts` / `tsHelper.ts` / `addLastActiveTime.ts` — turn a client list into what goes
     on the keys (ordering, idle time, polling delay).
 - `src/streamdeck/` — `getStreamdeck.ts` opens the device, `layout.ts` plans which client goes on
-  which key (pure, tested), `renderer.ts` builds the SVG text layer (pure, tested), `deck.ts`
-  composites it onto a background PNG with sharp and pushes the raw buffer to a key, `colors.ts`
-  maps client state (talking, muted, afk, main user) to one of the PNGs in `assets/`.
+  which key (pure, tested), `renderer.ts` builds the SVG text layer (pure, tested), `rasterize.ts`
+  draws it onto a solid background with resvg (tested), `deck.ts` pushes the pixels to a key, `colors.ts`
+  maps client state (talking, muted, afk, main user) to a background color.
 - `src/utils/watchdog.ts` + `withTimeout` (`utils/helper.ts`) — anti-freeze. Every fetch/paint await
   in the main loop is bounded (`config.fetchTimeoutMs` / `paintTimeoutMs`, also `Store`'s `timeoutMs`),
   and a watchdog exits the process when no loop cycle finished for `config.watchdogStallMs` so systemd
   restarts it (same effect as the restart button). The log line `watchdog: main loop wedged ... stuck in
   stage "<x>"` names the step that hung — grep for it to find the root cause (`fetch clients` = TS/API
-  connection, `paint` = HID/sharp).
+  connection, `paint` = HID/resvg).
 - `src/utils/logger.ts` — winston. Everything logs through it, never `console.log`.
 
 ## Things that will bite you
 
 - **`dist/` is not in git.** After pulling on the device you must `bun run build-aot` before restarting.
-- **Asset paths are `cwd`-relative, not `__dirname`-relative.** `deck.ts` resolves
-  `path.resolve(process.cwd(), "assets", ...)`. This used to be `__dirname`-based (relying on the
-  bundle landing in `dist/`, one level below the repo root, same depth as `assets/`), but bun's
-  bundler bakes `__dirname` in as the *original source file's absolute path on the machine that ran
-  the build* rather than rewriting it to the output file's directory the way tsup/esbuild did — so
-  after the bun migration it resolved to `src/streamdeck/../assets` (wrong, and worse, machine
-  path was hardcoded into the bundle) instead of `dist/../assets`. `process.cwd()` sidesteps the
-  bundler behavior entirely and matches the dotenv assumption below, so both now depend on the same
-  invariant: whatever starts the process must do so from the repo root.
+- **Don't use `__dirname` to find files at runtime.** Bun's bundler bakes in the source file's absolute
+  path on the build machine instead of the output directory. Resolve from `process.cwd()` instead.
+- **Fonts come from the system**: `fonts.ts` asks `fc-match` for `STREAMDECK_FONT`, so the device needs
+  `fontconfig` and a font. Characters missing from that font show as boxes (no fallback to other fonts).
 - **dotenv reads `<cwd>/.env`**, so the working directory the process is started from matters — the
-  systemd unit's `WorkingDirectory=` and asset resolution above both depend on this.
+  systemd unit's `WorkingDirectory=` depends on this.
 - The client list is only logged when it changes (and after a reconnect), so a quiet log is normal. A
   hang is reported by the watchdog.
 - The main loop catches everything and keeps going, so failures show up as repeated log lines

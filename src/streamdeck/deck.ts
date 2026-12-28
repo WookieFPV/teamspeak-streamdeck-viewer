@@ -1,16 +1,18 @@
-import { promises as fs } from "node:fs";
 import type { StreamDeck } from "@elgato-stream-deck/node";
-import sharp from "sharp";
 import { config } from "~/config";
 import { envVars } from "~/envVars";
 import { countRecentIncidents } from "~/utils/incident";
 import { logger } from "~/utils/logger";
-import { assetPath } from "./assets";
 import type { Colors } from "./colors";
+import { resolveFont } from "./fonts";
+import { rasterize } from "./rasterize";
 import { buildClockSvg, buildKeySvg, type FontSettings } from "./renderer";
 
+// once at startup, throws with a clear error when no font is installed
+const font = resolveFont(envVars.STREAMDECK_FONT);
+
 const fontSettings = (): FontSettings => ({
-  family: envVars.STREAMDECK_FONT,
+  family: font.family,
   userSizePx: envVars.STREAMDECK_USER_FONTSIZE,
   afkSizePx: envVars.STREAMDECK_AFK_FONTSIZE,
 });
@@ -42,13 +44,7 @@ const paintSvg = async (
   svg: string,
 ): Promise<boolean> => {
   try {
-    const finalBuffer = await sharp(await getBackgroundBuffer(background))
-      .composite([{ input: Buffer.from(svg), top: 0, left: 0 }])
-      // ensureAlpha (not flatten): fillKeyBuffer with { format: "rgba" }
-      // needs 4 channels per pixel, flatten would drop alpha down to 3.
-      .ensureAlpha()
-      .raw()
-      .toBuffer();
+    const finalBuffer = rasterize(svg, background, font);
     await streamDeck.fillKeyBuffer(index, finalBuffer, { format: "rgba" });
     return true;
   } catch (error) {
@@ -60,32 +56,9 @@ const paintSvg = async (
 };
 
 /**
- * Background PNGs, read once and reused. The 1s poll loop used to re-read
- * (and sharp-decode) up to 6 backgrounds per tick on a Pi Zero 2W; now each
- * file is read from disk once per process and sharp decodes from memory.
- */
-const backgroundCache = new Map<Colors, Promise<Buffer>>();
-
-export const getBackgroundBuffer = (color: Colors): Promise<Buffer> => {
-  const cached = backgroundCache.get(color);
-  if (cached) return cached;
-  const loaded = fs
-    .readFile(assetPath(`${color}.png`))
-    .catch((error: unknown) => {
-      backgroundCache.delete(color);
-      throw new Error(
-        `cannot read background "${color}.png" (assets dir "${assetPath("")}"): ` +
-          `start from the repo root or set STREAMDECK_ASSETS_DIR (${String(error)})`,
-      );
-    });
-  backgroundCache.set(color, loaded);
-  return loaded;
-};
-
-/**
  * Per-key content hashes. The poll loop repaints every 1s while the main user
  * is online, but keys almost never change (idle minutes tick, talking flags
- * flip). Each skipped key saves a sharp composite + HID fill on a Pi Zero 2W.
+ * flip). Each skipped key saves a render + HID fill on a Pi Zero 2W.
  * The hash covers everything visible on the key, so equal hash == equal image.
  */
 const keyContentHash = new Map<number, string>();
