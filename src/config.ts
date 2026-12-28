@@ -3,12 +3,21 @@ export const config = {
   idleTimeNoUserMs: 5 * 1000,
   idleTimeMainUserOnlineMs: 1 * 1000,
   idleTimeWithRandomUsers: 5 * 1000,
-  idleTimeError: 10 * 1000,
+
+  // after an error: retry quickly at first, then back off to once a minute
+  errorRetryMinMs: 2 * 1000,
+  errorRetryMaxMs: 60 * 1000,
+  // the wait is sliced so the clock and the watchdog stay up to date
+  errorTickMs: 10 * 1000,
+  // log a repeating error again after this many repeats (~10min)
+  errorRemindEvery: 10,
 
   // a hung await must not freeze the deck: every fetch/paint step is bounded
   // and, as the backstop, the process exits (systemd restarts it) when no
   // fetch+paint cycle completed for watchdogStallMs
   fetchTimeoutMs: 30 * 1000,
+  // the ts3 query normally answers within 100ms; reconnect when it doesn't
+  ts3ReplyTimeoutMs: 5 * 1000,
   paintTimeoutMs: 15 * 1000,
   watchdogStallMs: 60 * 1000,
   watchdogCheckMs: 5 * 1000,

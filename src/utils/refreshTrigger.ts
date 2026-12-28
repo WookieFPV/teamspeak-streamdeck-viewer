@@ -27,23 +27,23 @@ export const requestRefresh = (): void => {
 /**
  * Sleep `ms`, resolving early if `requestRefresh()` was called before or
  * during the sleep. The timer is left referenced so the process stays
- * alive while the main loop sleeps.
+ * alive while the main loop sleeps. Returns whether it was woken early.
  */
-export const waitForRefresh = (ms: number): Promise<void> =>
-  new Promise<void>((resolve) => {
+export const waitForRefresh = (ms: number): Promise<boolean> =>
+  new Promise<boolean>((resolve) => {
     if (pendingRefresh) {
       pendingRefresh = false;
-      resolve();
+      resolve(true);
       return;
     }
     const timer = setTimeout(() => {
       wakeCurrentSleep = null;
-      resolve();
+      resolve(false);
     }, ms);
     wakeCurrentSleep = () => {
       clearTimeout(timer);
       wakeCurrentSleep = null;
       pendingRefresh = false;
-      resolve();
+      resolve(true);
     };
   });

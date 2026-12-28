@@ -6,6 +6,7 @@ import { paintStatusScreen } from "~/streamdeck/status";
 import { getTsBackend } from "~/teamspeak/BackendFactory";
 import { TsDrawClients } from "~/teamspeak/tsDrawClients";
 import { getPollingDelay } from "~/teamspeak/tsHelper";
+import { createRepeatLogger, retryDelay } from "~/utils/errorBackoff";
 import {
   TimeoutError,
   wait,
@@ -46,6 +47,12 @@ const runTsViewer = async () => {
     process.exit(1);
   });
 
+  let failures = 0;
+  const errorLog = createRepeatLogger(
+    (message) => logger.warn(message),
+    config.errorRemindEvery,
+  );
+
   while (true) {
     // a hung paint (HID/resvg) is what the watchdog exists for - it must not
     // be masked by the error handling below
@@ -70,6 +77,8 @@ const runTsViewer = async () => {
       );
       paintHung = false;
       beat();
+      failures = 0;
+      errorLog.recovered();
       setStage("sleep");
       // interruptible: backend events wake the loop immediately instead of
       // waiting out the full polling delay (up to 5s)
@@ -78,26 +87,36 @@ const runTsViewer = async () => {
       if (isShuttingDown()) break;
       const errDetail =
         err instanceof Error ? (err.stack ?? err.message) : String(err);
-      logger.warn(`error in main loop: ${errDetail}`);
-      // a failed fetch means there is no trustworthy client list right now,
-      // so replace whatever was on screen with an explicit error instead of
-      // leaving stale client data showing
-      setStage("error tile");
-      await withTimeout(
-        "error tile",
-        config.paintTimeoutMs,
-        paintStatusScreen(streamDeck, "err", "red", "fetch error"),
-      ).catch((e: unknown) => {
-        paintHung = paintHung || e instanceof TimeoutError;
-        logger.warn(`error tile failed: ${e}`);
-      });
-      // fetch failures (refused, or a slow/dead server that the backend
-      // handles by reconnecting) mean the loop is alive. Only a hung paint
-      // counts as wedged: no beat, so the watchdog restarts us if it persists.
-      if (!paintHung) beat();
-      setStage("error sleep");
-      // also interruptible: a reconnect event retries right away
-      await waitForRefresh(config.idleTimeError);
+      errorLog.error(String(err), `error in main loop: ${errDetail}`);
+      failures++;
+      let remaining = retryDelay(
+        failures,
+        config.errorRetryMinMs,
+        config.errorRetryMaxMs,
+      );
+      while (remaining > 0 && !isShuttingDown()) {
+        // a failed fetch means there is no trustworthy client list right now,
+        // so replace whatever was on screen with an explicit error instead of
+        // leaving stale client data showing
+        setStage("error tile");
+        await withTimeout(
+          "error tile",
+          config.paintTimeoutMs,
+          paintStatusScreen(streamDeck, "err", "red", "fetch error"),
+        ).catch((e: unknown) => {
+          paintHung = paintHung || e instanceof TimeoutError;
+          logger.warn(`error tile failed: ${e}`);
+        });
+        // fetch failures (refused, or a slow/dead server that the backend
+        // handles by reconnecting) mean the loop is alive. Only a hung paint
+        // counts as wedged: no beat, so the watchdog restarts us if it persists.
+        if (!paintHung) beat();
+        setStage("error sleep");
+        const tick = Math.min(remaining, config.errorTickMs);
+        remaining -= tick;
+        // also interruptible: a reconnect event retries right away
+        if (await waitForRefresh(tick)) break;
+      }
     }
   }
 };
