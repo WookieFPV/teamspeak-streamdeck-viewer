@@ -11,15 +11,18 @@ User=pi
 Group=pi
 WorkingDirectory=/home/pi/streamdeck-ts-viewer
 
-# bun's install dir must be on PATH; systemd does not read the user's profile.
-Environment=PATH=/home/pi/.bun/bin:/usr/local/bin:/usr/bin:/bin
+# The executable unpacks its native addons (libvips, node-hid: ~75MB) into TMPDIR. /tmp is a RAM
+# disk on the pi, so point it at a persistent directory on the SD card (systemd creates it).
+CacheDirectory=streamdeck-ts-viewer
+Environment=TMPDIR=/var/cache/streamdeck-ts-viewer
 
-# bun is started directly against dist/index.js (already bundled, native addons external)
-# rather than through `bun run start-prod`, to keep exactly one process as the systemd-managed PID.
+# dist/streamdeck-ts-viewer is the ahead-of-time compiled executable from `bun run build-aot`; it
+# contains the bun runtime. To fall back to the JIT: `bun run build`, then exec
+# `/home/pi/.bun/bin/bun dist/index.js` here instead.
 # The append redirect keeps ~/streamdeck.log as the stdout mirror without truncating history on
 # each start (the app also writes a rotating file via winston - see src/utils/logger.ts - so this
 # is just the journald-bypass copy; stdout additionally lands in the journal).
-ExecStart=/bin/sh -c 'exec bun dist/index.js >> /home/pi/streamdeck.log 2>&1'
+ExecStart=/bin/sh -c 'exec dist/streamdeck-ts-viewer >> /home/pi/streamdeck.log 2>&1'
 
 Restart=always
 RestartSec=10

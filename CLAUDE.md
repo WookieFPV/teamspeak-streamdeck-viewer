@@ -63,6 +63,22 @@ running **bun** (no node/nvm on the device anymore — see below). That drives e
 - The Elgato Stream Deck Mini needs udev rules granting the `pi` user (via the `plugdev` group)
   access to the USB HID device — not in this repo, device-specific, see `CLAUDE.local.md`.
 
+## Ahead-of-time (AOT) build
+
+Production runs `dist/streamdeck-ts-viewer`, an executable built with `bun run build-aot`
+(`bun compile`, bun >= 1.5, still marked experimental by bun). Measured on the pi against
+`bun dist/index.js` on the same bun 1.5.0 (2026-12-28): ~20% less RSS, ~60% less steady-state CPU,
+faster warm restarts, roughly equal cold start.
+
+- **It must be built on the pi**: `bun compile` can't cross-compile. That takes ~70s and ~240MB, so
+  stop the service first. It type checks and fails on type errors.
+- **Native addons are embedded and unpacked into `TMPDIR` at runtime** (~75MB). `/tmp` is a RAM disk
+  there, hence `TMPDIR` in the systemd unit. For the same reason `bun upgrade` needs a `TMPDIR` on disk.
+- `sharp` / `node-hid` must **not** be `--external` here, unlike in `build`: the executable then fails
+  with "Cannot find package".
+- `--trim` (native addons disable it) and `--aot-order` (no cold start gain) were tried: not worth it.
+- `bun test --aot` runs the unit tests as compiled code.
+
 ## Commands
 
 | command             | what it does                                              |
@@ -70,7 +86,8 @@ running **bun** (no node/nvm on the device anymore — see below). That drives e
 | `bun install`       | install (uses `bun.lock`)                                  |
 | `bun run start`     | dev: `bun build --watch` + `bun --watch dist/index.js`, via `concurrently` |
 | `bun run build`     | bundle to `dist/index.js` (cjs, target node, native deps external) |
-| `bun run start-prod`| `bun dist/index.js` — what production runs                 |
+| `bun run build-aot` | compile to `dist/streamdeck-ts-viewer` — what production runs |
+| `bun run start-prod`| `bun dist/index.js` — the JIT fallback                     |
 | `bun test`          | unit tests for the pure modules (layout, svg, events, store) |
 | `bun run check`     | biome lint + format with autofix                            |
 | `bun run check-ci`  | `biome ci`, non-mutating (used by CI)                        |
@@ -119,7 +136,7 @@ and repaints immediately instead of waiting out the full delay; the main loop is
 
 ## Things that will bite you
 
-- **`dist/` is not in git.** After pulling on the device you must `bun run build` before restarting.
+- **`dist/` is not in git.** After pulling on the device you must `bun run build-aot` before restarting.
 - **Asset paths are `cwd`-relative, not `__dirname`-relative.** `deck.ts` resolves
   `path.resolve(process.cwd(), "assets", ...)`. This used to be `__dirname`-based (relying on the
   bundle landing in `dist/`, one level below the repo root, same depth as `assets/`), but bun's
